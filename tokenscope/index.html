@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TokenScope — See what your text really costs</title>
+<meta name="description" content="Paste any text and instantly see the token count and estimated cost across popular AI models. No signup, no guessing.">
+<style>
+  :root{
+    --bg:#0d0f14; --panel:#161a22; --panel2:#1c212c; --border:#262d3d;
+    --text:#e8ebf2; --muted:#9aa3b5; --accent:#ffb454; --accent2:#5ee0c0;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.55}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 20px 64px}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+  .logo{font-size:32px;font-weight:800;letter-spacing:-.5px}
+  .logo span{color:var(--accent)}
+  .tag{color:var(--muted);font-size:15px}
+  .badge{margin-left:auto;font-size:12px;color:var(--accent2);border:1px solid var(--border);border-radius:999px;padding:4px 12px;background:var(--panel)}
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:20px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:12px}
+  textarea{width:100%;min-height:260px;resize:vertical;background:var(--panel2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:14px;font-size:15px;font-family:inherit;outline:none}
+  textarea:focus{border-color:var(--accent)}
+  .samples{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  .stat{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;text-align:center}
+  .stat b{display:block;font-size:20px}
+  .stat small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{color:var(--muted);font-weight:600;text-align:right;padding:8px 6px;border-bottom:1px solid var(--border);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+  th:first-child{text-align:left}
+  td{padding:9px 6px;border-bottom:1px solid #1e2431;text-align:right;font-variant-numeric:tabular-nums}
+  td:first-child{text-align:left;font-weight:600}
+  tr:last-child td{border-bottom:none}
+  .provider{color:var(--muted);font-weight:400;font-size:12px;display:block}
+  .exact{color:var(--accent2);font-size:11px}
+  .est{color:var(--muted);font-size:11px}
+  .cheapest td{color:var(--accent2)}
+  .chunks{margin-top:18px}
+  .chunkbox{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:14px;font-size:14px;line-height:2;word-break:break-word;max-height:220px;overflow:auto;white-space:pre-wrap}
+  .tok{border-radius:4px;padding:1px 2px;margin:0 1px}
+  .note{color:var(--muted);font-size:12.5px;margin-top:14px}
+  .note a{color:var(--accent)}
+  footer{margin-top:28px;color:var(--muted);font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  footer button{margin-left:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Token<span>Scope</span></div>
+    <div class="tag">AI APIs charge by tokens. See what your text really costs — before the bill arrives.</div>
+    <div class="badge">🎄 Built for Merry Shipmas</div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Your text</h2>
+      <textarea id="input" placeholder="Paste anything here — a prompt, an article, a chat log, code…"></textarea>
+      <div class="samples">
+        <button data-sample="en">Sample: English</button>
+        <button data-sample="zh">Sample: 中文</button>
+        <button data-sample="code">Sample: Code</button>
+        <button id="clear">Clear</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="s-chars">0</b><small>Characters</small></div>
+        <div class="stat"><b id="s-words">0</b><small>Words</small></div>
+        <div class="stat"><b id="s-lines">0</b><small>Lines</small></div>
+        <div class="stat"><b id="s-tokens">0</b><small>GPT tokens</small></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Tokens &amp; estimated input cost</h2>
+      <table>
+        <thead><tr><th>Model</th><th>Tokens</th><th>Cost</th><th>Context</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="note">GPT counts are <span class="exact">exact</span> (o200k_base tokenizer, runs in your browser). Other models are <span class="est">~estimates</span> scaled from the GPT count — their tokenizers are not public. Prices are per 1M input tokens, estimated as of Dec 2026; always check the provider.</p>
+    </div>
+  </div>
+
+  <div class="card chunks">
+    <h2>How GPT sees your text — one color per token</h2>
+    <div class="chunkbox" id="chunks">Start typing and your tokens will appear here.</div>
+    <p class="note" id="chunk-note"></p>
+  </div>
+
+  <footer>
+    <span>TokenScope runs 100% in your browser — your text never leaves this page.</span>
+    <button id="copy">Copy summary</button>
+  </footer>
+</div>
+
+<script type="module">
+const MODELS = [
+  {name:"GPT-5",            provider:"OpenAI",    price:1.25, ctx:400000,  factor:1,    exact:true},
+  {name:"GPT-4o",           provider:"OpenAI",    price:2.50, ctx:128000,  factor:1,    exact:true},
+  {name:"GPT-4o mini",      provider:"OpenAI",    price:0.15, ctx:128000,  factor:1,    exact:true},
+  {name:"Claude Sonnet 4.5",provider:"Anthropic", price:3.00, ctx:200000,  factor:1.10, exact:false},
+  {name:"Claude Haiku 4.5", provider:"Anthropic", price:1.00, ctx:200000,  factor:1.10, exact:false},
+  {name:"Gemini 2.5 Pro",   provider:"Google",    price:1.25, ctx:1048576, factor:1.05, exact:false},
+  {name:"Gemini 2.5 Flash", provider:"Google",    price:0.30, ctx:1048576, factor:1.05, exact:false},
+  {name:"DeepSeek V3.2",    provider:"DeepSeek",  price:0.27, ctx:128000,  factor:1.15, exact:false},
+  {name:"Llama 3.3 70B",    provider:"Nebius Token Factory", price:0.13, ctx:131072, factor:1.08, exact:false},
+  {name:"Qwen3 235B",       provider:"Nebius Token Factory", price:0.20, ctx:262144, factor:1.05, exact:false},
+];
+const SAMPLES = {
+  en: "The quick brown fox jumps over the lazy dog. Tokenization is how AI models read text: not character by character, and not word by word, but in chunks called tokens. An average English word is roughly 1.3 tokens, which is why a 1,000-word article costs about as much as 1,300 tokens of input.",
+  zh: "人工智能按 Token 收费，而不是按字数收费。一段中文文本会被切成许多小块，每一块就是一个 Token。同样的意思，中文和英文消耗的 Token 数量并不一样，这就是为什么把文本发给 AI 之前，先算一算能省不少钱。",
+  code: "function countTokens(text) {\n  // Every API call is billed by tokens, not characters.\n  const tokens = encode(text);\n  return { count: tokens.length, cost: tokens.length / 1e6 * PRICE };\n}"
+};
+const COLORS = ["#3a4a6b","#5b3a6b","#3a6b57","#6b543a","#6b3a44","#3a5f6b","#556b3a","#6b3a5e"];
+const $ = id => document.getElementById(id);
+const input = $("input");
+
+let encode = null, decode = null;
+try {
+  const mod = await import("https://cdn.jsdelivr.net/npm/gpt-tokenizer@2.8.1/encoding/o200k_base/+esm");
+  encode = mod.encode; decode = mod.decode;
+} catch (e) { /* fall back to heuristic below */ }
+
+function heuristicTokens(text){
+  const cjk = (text.match(/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
+  const rest = text.length - cjk;
+  return Math.round(cjk * 0.85 + rest / 4);
+}
+function fmtCost(c){
+  if (c === 0) return "$0";
+  if (c < 0.0001) return "$" + c.toFixed(6);
+  if (c < 0.01) return "$" + c.toFixed(4);
+  return "$" + c.toFixed(3);
+}
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+function render(){
+  const text = input.value;
+  const chars = text.length;
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const lines = text ? text.split("\n").length : 0;
+  let ids = null, base;
+  if (encode && text) { ids = encode(text); base = ids.length; }
+  else base = text ? heuristicTokens(text) : 0;
+
+  $("s-chars").textContent = chars.toLocaleString();
+  $("s-words").textContent = words.toLocaleString();
+  $("s-lines").textContent = lines.toLocaleString();
+  $("s-tokens").textContent = base.toLocaleString();
+
+  const rows = MODELS.map(m => {
+    const t = Math.round(base * m.factor);
+    return {...m, tokens:t, cost:t/1e6*m.price};
+  });
+  const cheapest = Math.min(...rows.map(r => r.cost));
+  $("rows").innerHTML = rows.map(r => `
+    <tr class="${base && r.cost === cheapest ? "cheapest" : ""}">
+      <td>${r.name}<span class="provider">${r.provider} · $${r.price}/1M</span></td>
+      <td>${r.exact && encode ? "" : "~"}${r.tokens.toLocaleString()}</td>
+      <td>${fmtCost(r.cost)}</td>
+      <td>${r.ctx ? (r.tokens/r.ctx*100).toFixed(r.tokens/r.ctx*100 < 0.01 && r.tokens ? 3 : 2) + "%" : "—"}</td>
+    </tr>`).join("");
+
+  const box = $("chunks");
+  if (!text) { box.textContent = "Start typing and your tokens will appear here."; $("chunk-note").textContent = ""; return; }
+  if (ids && decode) {
+    const shown = ids.slice(0, 600);
+    box.innerHTML = shown.map((id,i) =>
+      `<span class="tok" style="background:${COLORS[i % COLORS.length]}">${esc(decode([id]))}</span>`).join("");
+    $("chunk-note").textContent = ids.length > 600
+      ? `Showing the first 600 of ${ids.length.toLocaleString()} tokens.`
+      : `${ids.length.toLocaleString()} tokens total. Notice how common words are one token, while rare words and punctuation split into pieces.`;
+  } else {
+    box.textContent = text.slice(0, 2000);
+    $("chunk-note").textContent = "Exact tokenizer could not load (offline?), showing a heuristic estimate instead.";
+  }
+}
+input.addEventListener("input", render);
+document.querySelectorAll("[data-sample]").forEach(b =>
+  b.addEventListener("click", () => { input.value = SAMPLES[b.dataset.sample]; render(); }));
+$("clear").addEventListener("click", () => { input.value = ""; render(); input.focus(); });
+$("copy").addEventListener("click", async () => {
+  const text = input.value;
+  const base = encode && text ? encode(text).length : heuristicTokens(text);
+  const lines = MODELS.map(m => {
+    const t = Math.round(base * m.factor);
+    return `${m.name}: ${m.exact && encode ? "" : "~"}${t.toLocaleString()} tokens, ${fmtCost(t/1e6*m.price)}`;
+  });
+  await navigator.clipboard.writeText(`TokenScope — ${text.length.toLocaleString()} characters\n` + lines.join("\n"));
+  $("copy").textContent = "Copied ✓";
+  setTimeout(() => $("copy").textContent = "Copy summary", 1600);
+});
+input.value = SAMPLES.en;
+render();
+</script>
+</body>
+</html>
