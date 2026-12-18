@@ -55,7 +55,7 @@
 <div class="wrap">
   <header>
     <div class="logo">Token<span>Scope</span></div>
-    <div class="tag">AI APIs charge by tokens. See what your text really costs — before the bill arrives.</div>
+    <div class="tag">AI APIs charge by tokens. Paste any text below and instantly see its token count and cost across AI models.<br>Pega un texto y mira al instante cuántos tokens cuesta en cada modelo de IA.</div>
     <div class="badge">🎄 Built for Merry Shipmas</div>
   </header>
 
@@ -143,7 +143,9 @@ function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/
 function render(){
   const text = input.value;
   const chars = text.length;
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const cjkChars = (text.match(/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
+  const latinText = text.replace(/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/g, " ").trim();
+  const words = cjkChars + (latinText ? latinText.split(/\s+/).length : 0);
   const lines = text ? text.split("\n").length : 0;
   let ids = null, base;
   if (encode && text) { ids = encode(text); base = ids.length; }
